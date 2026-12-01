@@ -680,7 +680,7 @@ def demo_backup_now(gtype: str, vmid: str, node: str, storage: str, user: str) -
                 "size": int(g[8] * 0.35 * GiB),
                 "ctime": ts,
                 "format": "vma.zst" if gtype == "qemu" else "tar.zst",
-                "notes": f"NovaPanel: {g[1]}",
+                "notes": f"NovaPVE: {g[1]}",
                 "protected": False,
                 "verified": "",
             },

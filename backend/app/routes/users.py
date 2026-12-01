@@ -27,7 +27,7 @@ def _auth(request: Request) -> AuthService:
 
 
 def _audit(request: Request, action: str, target: str, detail: str = "") -> None:
-    request.app.state.audit.add(request.state.user.username, "novapanel", action, target, "ok", detail)
+    request.app.state.audit.add(request.state.user.username, "novapve", action, target, "ok", detail)
 
 
 @router.get("")

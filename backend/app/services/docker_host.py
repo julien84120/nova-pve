@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -20,7 +21,8 @@ import paramiko
 from app.config import Settings
 from app.schemas import Guest, Host, Storage
 
-log = logging.getLogger("novapanel.docker")
+log = logging.getLogger("novapve.docker")
+SSH_ALIAS_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
 # Deux lectures de /proc/stat espacées de 0,5 s → CPU instantané
 HOST_PROBE = (
@@ -152,7 +154,10 @@ def normalize_docker_network(host: str, a: dict, ipam: dict) -> dict:
 class DockerCollector:
     def __init__(self, settings: Settings):
         self.settings = settings
-        self.alias = settings.docker_ssh_host
+        alias = (settings.docker_ssh_host or "").strip()
+        if not SSH_ALIAS_RE.match(alias):
+            raise ValueError("invalid_docker_ssh_host")
+        self.alias = alias
         self._client: docker.DockerClient | None = None
         self._pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="docker-stats")
 

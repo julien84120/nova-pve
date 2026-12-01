@@ -23,7 +23,7 @@ def test_update_endpoint(monkeypatch, tmp_path):
         assert st["available"] and st["latest"] == "9.9.9" and st["supported"] is False
         assert c.post("/api/system/update", headers=H).json()["detail"] == "update_unsupported"
         # Installation native simulée : la demande est déposée pour l'unité systemd
-        unit = tmp_path / "novapanel-update.path"
+        unit = tmp_path / "novapve-update.path"
         unit.write_text("")
         monkeypatch.setattr(system, "UPDATE_UNIT", unit)
         assert c.post("/api/system/update", headers=H).is_success

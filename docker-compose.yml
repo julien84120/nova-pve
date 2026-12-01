@@ -1,21 +1,21 @@
-# NovaPanel — déploiement Docker Compose
+# NovaPVE — déploiement Docker Compose
 #
 #   cp backend/.env.example .env        # puis complétez Proxmox / SSH
 #   docker compose up -d --build        # http://<ip>:8080
-#   docker compose logs novapanel       # jeton d'installation au 1er démarrage
+#   docker compose logs novapve         # jeton d'installation au 1er démarrage
 #
-# HTTPS (certificat interne Caddy) : NOVA_DOMAIN=novapanel.lan docker compose --profile https up -d --build
+# HTTPS (certificat interne Caddy) : NOVA_DOMAIN=novapve.lan docker compose --profile https up -d --build
 
-name: novapanel
+name: novapve
 
 services:
-  novapanel:
-    image: ghcr.io/julien84120/nova-panel:${NOVA_VERSION:-latest}
+  novapve:
+    image: ghcr.io/julien84120/nova-pve:${NOVA_VERSION:-latest}
     build:
       context: .
       args:
         VERSION: ${NOVA_VERSION:-dev}
-    container_name: novapanel
+    container_name: novapve
     restart: unless-stopped
     init: true
     env_file: .env
@@ -28,10 +28,10 @@ services:
     ports:
       - "${NOVA_LISTEN:-0.0.0.0}:${NOVA_PORT:-8080}:8000"
     volumes:
-      - novapanel-data:/data
+      - novapve-data:/data
       - ./deploy/ssh:/ssh:ro
     networks:
-      - novapanel
+      - novapve
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
@@ -40,11 +40,11 @@ services:
   caddy:
     image: caddy:2-alpine
     profiles: ["https"]
-    container_name: novapanel-caddy
+    container_name: novapve-caddy
     restart: unless-stopped
-    depends_on: [novapanel]
+    depends_on: [novapve]
     environment:
-      NOVA_DOMAIN: ${NOVA_DOMAIN:-novapanel.lan}
+      NOVA_DOMAIN: ${NOVA_DOMAIN:-novapve.lan}
     ports:
       - "80:80"
       - "443:443"
@@ -53,15 +53,15 @@ services:
       - caddy-data:/data
       - caddy-config:/config
     networks:
-      - novapanel
+      - novapve
 
 volumes:
-  novapanel-data:
+  novapve-data:
   caddy-data:
   caddy-config:
 
 networks:
-  novapanel:
+  novapve:
     ipam:
       config:
         - subnet: 172.31.250.0/24

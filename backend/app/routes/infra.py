@@ -17,7 +17,7 @@ from app.services import demo
 from app.services.docker_host import CONTAINER_ACTIONS
 from app.services.proxmox import GUEST_ACTIONS, NODE_RE, valid_upid
 
-log = logging.getLogger("novapanel.actions")
+log = logging.getLogger("novapve.actions")
 router = APIRouter(prefix="/api")
 Timeframe = Literal["hour", "day", "week", "month"]
 CID_RE = re.compile(r"^[0-9a-f]{6,64}$")
@@ -251,7 +251,7 @@ def _snapshot_op(request: Request, node: str, gtype: str, vmid: int, op: str, na
     target = f"{'VM' if gtype == 'qemu' else 'CT'} {vmid} ({g.name}) @ {name}"
     try:
         if col.proxmox is None:
-            upid = demo.demo_snapshot_op(op, gtype, str(vmid), node, f"{user}@novapanel", name, **kw)
+            upid = demo.demo_snapshot_op(op, gtype, str(vmid), node, f"{user}@novapve", name, **kw)
         elif op == "create":
             upid = col.proxmox.snapshot_create(
                 node, gtype, vmid, name, kw.get("description", ""), kw.get("vmstate", False)
@@ -318,7 +318,7 @@ def guest_backup(node: str, gtype: Literal["qemu", "lxc"], vmid: int, body: Back
     target = f"{'VM' if gtype == 'qemu' else 'CT'} {vmid} ({g.name}) → {body.storage}"
     try:
         if col.proxmox is None:
-            upid = demo.demo_backup_now(gtype, str(vmid), node, body.storage, f"{user}@novapanel")
+            upid = demo.demo_backup_now(gtype, str(vmid), node, body.storage, f"{user}@novapve")
         else:
             upid = col.proxmox.guest_backup(node, vmid, body.storage, body.mode)
     except Exception as exc:  # noqa: BLE001
@@ -343,7 +343,7 @@ def guest_action(node: str, gtype: Literal["qemu", "lxc"], vmid: int, action: st
     target = f"{'VM' if gtype == 'qemu' else 'CT'} {vmid} ({g.name})"
     try:
         if col.proxmox is None:
-            upid = demo.demo_action(gtype, str(vmid), node, action, f"{user}@novapanel")
+            upid = demo.demo_action(gtype, str(vmid), node, action, f"{user}@novapve")
         else:
             upid = col.proxmox.guest_action(node, gtype, vmid, action)
     except Exception as exc:  # noqa: BLE001

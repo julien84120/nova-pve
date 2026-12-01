@@ -13,7 +13,7 @@ from app.audit import AuditLog
 from app.auth import COOKIE_NAME, CSRF_HEADER, MIN_PASSWORD_LENGTH, AuthError, AuthService, User
 from app.collector import Collector
 from app.config import get_settings
-from app.db import Database
+from app.db import Database, resolve_db_path
 from app.metrics import MetricsStore
 from app.routes.alerts import router as alerts_router
 from app.routes.infra import router as infra_router
@@ -22,7 +22,7 @@ from app.routes.users import router as users_router
 from app.schemas import Dashboard, Guest, Host
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-log = logging.getLogger("novapanel")
+log = logging.getLogger("novapve")
 settings = get_settings()
 
 # Routes accessibles sans session
@@ -35,9 +35,9 @@ def _print_setup_banner(auth: AuthService) -> None:
     bar = "═" * 64
     log.warning(
         "\n%s\n  Aucun compte administrateur.\n"
-        "  Ouvrez NovaPanel dans le navigateur et saisissez ce jeton d'installation :\n\n"
+        "  Ouvrez NovaPVE dans le navigateur et saisissez ce jeton d'installation :\n\n"
         "      %s\n\n"
-        "  (ou créez le compte en ligne de commande : novapanel create-admin)\n%s",
+        "  (ou créez le compte en ligne de commande : novapve create-admin)\n%s",
         bar,
         token,
         bar,
@@ -46,7 +46,7 @@ def _print_setup_banner(auth: AuthService) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    db = Database(settings.nova_data_dir / "novapanel.db")
+    db = Database(resolve_db_path(settings.nova_data_dir))
     app.state.settings = settings
     app.state.auth = AuthService(db, settings)
     app.state.audit = AuditLog(db)
@@ -61,7 +61,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="NovaPanel API",
+    title="NovaPVE API",
     version=__version__,
     lifespan=lifespan,
     docs_url="/api/docs" if settings.nova_api_docs else None,
@@ -106,9 +106,13 @@ async def security(request: Request, call_next):
     h.setdefault("X-Frame-Options", "DENY")
     h.setdefault("Referrer-Policy", "same-origin")
     h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    h.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+    if settings.nova_cookie_secure or request.url.scheme == "https":
+        h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     if path.startswith("/api/"):
         h.setdefault("Cache-Control", "no-store")
-    elif not path.startswith("/api/docs"):
+    else:
         h.setdefault("Content-Security-Policy", CSP)
     return response
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
-# NovaPanel — installation native (systemd) sur Debian 12/13, Proxmox VE 8/9,
-# Ubuntu 22.04/24.04. Idempotent : relancez-le pour mettre à jour.
+# NovaPVE — installation native (systemd) sur Proxmox VE 8/9, Debian 12/13,
+# Ubuntu 22.04/24.04 et serveurs Linux. Idempotent : relancez-le pour mettre à jour.
 #
-#   curl -fsSL https://raw.githubusercontent.com/julien84120/nova-panel/main/install.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/julien84120/nova-pve/main/install.sh | sudo bash
 #   # ou depuis un clone du dépôt :
 #   sudo ./install.sh
 #
@@ -19,12 +19,12 @@
 # ─────────────────────────────────────────────────────────────────────────────
 set -Eeuo pipefail
 
-REPO="julien84120/nova-panel"
-APP_DIR="/opt/novapanel"
-ETC_DIR="/etc/novapanel"
-ENV_FILE="$ETC_DIR/novapanel.env"
-DATA_HOME="/var/lib/novapanel"
-SVC_USER="novapanel"
+REPO="julien84120/nova-pve"
+APP_DIR="/opt/novapve"
+ETC_DIR="/etc/novapve"
+ENV_FILE="$ETC_DIR/novapve.env"
+DATA_HOME="/var/lib/novapve"
+SVC_USER="novapve"
 NODE_VERSION="22.20.0"
 
 VERSION="latest"; SOURCE_DIR=""; REF=""; PORT="8080"; BIND="0.0.0.0"
@@ -62,22 +62,32 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# Validation stricte des paramètres (évite toute injection dans .env ou commandes)
+[[ "$PORT" =~ ^[0-9]+$ ]] && [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ] || die "port invalide : $PORT (1–65535)"
+[[ "$BIND" =~ ^[A-Za-z0-9.:_-]+$ ]] || die "adresse --bind invalide : $BIND"
+[[ "$VERSION" =~ ^[A-Za-z0-9._-]+$ ]] || die "version invalide : $VERSION"
+if [ -n "$REF" ]; then
+  [[ "$REF" =~ ^[A-Za-z0-9._/-]+$ ]] && [[ "$REF" != -* ]] || die "référence git invalide : $REF"
+fi
+
 [ "$(id -u)" = 0 ] || die "lancez ce script en root (sudo)."
 command -v systemctl >/dev/null && [ -d /run/systemd/system ] || die "systemd est requis."
 
 # ── Désinstallation ─────────────────────────────────────────
 if [ "$UNINSTALL" = 1 ]; then
-  step "Désinstallation de NovaPanel"
-  systemctl disable --now novapanel.service novapanel-update.path 2>/dev/null || true
-  rm -f /etc/systemd/system/novapanel.service /etc/systemd/system/novapanel-update.{service,path} /usr/local/bin/novapanel
+  step "Désinstallation de NovaPVE"
+  systemctl disable --now novapve.service novapve-update.path novapanel.service novapanel-update.path 2>/dev/null || true
+  rm -f /etc/systemd/system/novapve.service /etc/systemd/system/novapve-update.{service,path} \
+        /etc/systemd/system/novapanel.service /etc/systemd/system/novapanel-update.{service,path} \
+        /usr/local/bin/novapve /usr/local/bin/novapanel
   systemctl daemon-reload
   rm -rf "$APP_DIR"
   if [ "$PURGE" = 1 ]; then
     rm -rf "$ETC_DIR" "$DATA_HOME"
     userdel "$SVC_USER" 2>/dev/null || true
-    ok "NovaPanel, sa configuration et ses données ont été supprimés."
+    ok "NovaPVE, sa configuration et ses données ont été supprimés."
   else
-    ok "NovaPanel désinstallé. Conservés : $ETC_DIR et $DATA_HOME (--purge pour les supprimer)."
+    ok "NovaPVE désinstallé. Conservés : $ETC_DIR et $DATA_HOME (--purge pour les supprimer)."
   fi
   exit 0
 fi
@@ -98,7 +108,7 @@ esac
 
 if [ -d /etc/pve ]; then
   warn "Ce système est un hôte Proxmox VE."
-  warn "Recommandé : installer NovaPanel dans un conteneur LXC Debian plutôt que sur l'hyperviseur."
+  warn "Recommandé : installer NovaPVE dans un conteneur LXC Debian plutôt que sur l'hyperviseur."
   [ "$(ask 'Installer quand même sur l hôte ? [o/N]' n)" = "o" ] || [ "$ASSUME_YES" = 1 ] || die "installation annulée."
 fi
 
@@ -164,16 +174,16 @@ else
     VERSION="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
       | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1 || true)"
   fi
-  if [ -n "$VERSION" ] && curl -fsSL -o "$TMP/novapanel.tar.gz" \
-      "https://github.com/$REPO/releases/download/$VERSION/novapanel-$VERSION.tar.gz" 2>/dev/null; then
+  if [ -n "$VERSION" ] && curl -fsSL -o "$TMP/novapve.tar.gz" \
+      "https://github.com/$REPO/releases/download/$VERSION/novapve-$VERSION.tar.gz" 2>/dev/null; then
     step "Installation de la version $VERSION"
-    if curl -fsSL -o "$TMP/novapanel.tar.gz.sha256" \
-        "https://github.com/$REPO/releases/download/$VERSION/novapanel-$VERSION.tar.gz.sha256" 2>/dev/null; then
-      (cd "$TMP" && sed "s#  .*#  novapanel.tar.gz#" novapanel.tar.gz.sha256 | sha256sum -c --quiet -) \
+    if curl -fsSL -o "$TMP/novapve.tar.gz.sha256" \
+        "https://github.com/$REPO/releases/download/$VERSION/novapve-$VERSION.tar.gz.sha256" 2>/dev/null; then
+      (cd "$TMP" && sed "s#  .*#  novapve.tar.gz#" novapve.tar.gz.sha256 | sha256sum -c --quiet -) \
         || die "somme de contrôle invalide pour l'archive téléchargée"
       ok "archive vérifiée (SHA-256)"
     fi
-    mkdir -p "$TMP/src" && tar -xzf "$TMP/novapanel.tar.gz" -C "$TMP/src" --strip-components=1
+    mkdir -p "$TMP/src" && tar -xzf "$TMP/novapve.tar.gz" -C "$TMP/src" --strip-components=1
     RELEASE="$VERSION"
   else
     warn "aucune version publiée trouvée → compilation depuis la branche main"
@@ -196,7 +206,7 @@ export UV_PYTHON_INSTALL_DIR="$APP_DIR/python" UV_CACHE_DIR="$TMP/uv-cache"
 (cd "$DEST/backend" && uv sync --frozen --no-dev --python 3.12 --quiet)
 chmod -R a+rX "$DEST" "$APP_DIR/python" 2>/dev/null || true
 ln -sfn "$DEST" "$APP_DIR/current"
-ok "NovaPanel $RELEASE installé dans $DEST"
+ok "NovaPVE $RELEASE installé dans $DEST"
 
 # Nettoyage : on garde les 3 dernières versions
 { ls -1dt "$APP_DIR"/releases/* 2>/dev/null | tail -n +4 | grep -vF "$(readlink -f "$APP_DIR/current")" | xargs -r rm -rf; } || true
@@ -205,14 +215,14 @@ ok "NovaPanel $RELEASE installé dans $DEST"
 if [ ! -f "$ENV_FILE" ]; then
   step "Création de $ENV_FILE"
   {
-    echo "# NovaPanel — configuration (lue par le service systemd)"
+    echo "# NovaPVE — configuration (lue par le service systemd)"
     echo "NOVA_BIND_HOST=$BIND"
     echo "NOVA_BIND_PORT=$PORT"
     echo "NOVA_DATA_DIR=$DATA_HOME/data"
     echo "NOVA_STATIC_DIR=$APP_DIR/current/frontend/dist"
     echo "NOVA_POLL_INTERVAL=10"
     echo "NOVA_DEMO=false"
-    echo "# Mettre true si NovaPanel est servi en HTTPS derrière un reverse proxy"
+    echo "# Mettre true si NovaPVE est servi en HTTPS derrière un reverse proxy"
     echo "NOVA_COOKIE_SECURE=false"
     echo "NOVA_TRUSTED_PROXIES=127.0.0.1"
     echo "# Boutons d'action (nécessite le privilège VM.PowerMgmt sur le jeton Proxmox)"
@@ -221,8 +231,8 @@ if [ ! -f "$ENV_FILE" ]; then
     echo "# ── Proxmox VE (jeton API lecture seule, rôle PVEAuditor) ──"
     echo "PROXMOX_HOST="
     echo "PROXMOX_PORT=8006"
-    echo "PROXMOX_USER=novapanel@pve"
-    echo "PROXMOX_TOKEN_NAME=novapanel"
+    echo "PROXMOX_USER=novapve@pve"
+    echo "PROXMOX_TOKEN_NAME=novapve"
     echo "PROXMOX_TOKEN_SECRET="
     echo "PROXMOX_VERIFY_SSL=false"
     echo
@@ -236,64 +246,65 @@ fi
 chown root:"$SVC_USER" "$ENV_FILE"; chmod 640 "$ENV_FILE"
 
 # Commande d'administration : exécute la CLI en tant qu'utilisateur du service
-cat >/usr/local/bin/novapanel <<EOF
+cat >/usr/local/bin/novapve <<EOF
 #!/bin/sh
-# NovaPanel CLI — ex. : sudo novapanel create-admin | reset-password <user> | list-users
-[ "\$(id -u)" = 0 ] || { echo "utilisez sudo novapanel ..." >&2; exit 1; }
+# NovaPVE CLI — ex. : sudo novapve create-admin | reset-password <user> | list-users
+[ "\$(id -u)" = 0 ] || { echo "utilisez sudo novapve ..." >&2; exit 1; }
 set -a; . $ENV_FILE; set +a
 cd $DATA_HOME
 exec setpriv --reuid=$SVC_USER --regid=$SVC_USER --init-groups env HOME=$DATA_HOME \\
-  $APP_DIR/current/backend/.venv/bin/novapanel "\$@"
+  $APP_DIR/current/backend/.venv/bin/novapve "\$@"
 EOF
-chmod 755 /usr/local/bin/novapanel
+chmod 755 /usr/local/bin/novapve
+ln -sfn /usr/local/bin/novapve /usr/local/bin/novapanel
 
 # ── Service systemd ─────────────────────────────────────────
-if [ -f "$SRC/deploy/novapanel.service" ]; then
-  install -m 644 "$SRC/deploy/novapanel.service" /etc/systemd/system/novapanel.service
+if [ -f "$SRC/deploy/novapve.service" ]; then
+  install -m 644 "$SRC/deploy/novapve.service" /etc/systemd/system/novapve.service
 else
-  die "deploy/novapanel.service introuvable dans la source"
+  die "deploy/novapve.service introuvable dans la source"
 fi
 # Mise à jour depuis l'interface : le service (non root) dépose un fichier « demande » ;
 # systemd le détecte et lance ce script en root, sans sudo ni droit supplémentaire pour l'application.
-cat >/etc/systemd/system/novapanel-update.service <<EOF
+cat >/etc/systemd/system/novapve-update.service <<EOF
 [Unit]
-Description=NovaPanel - mise a jour demandee depuis l'interface
+Description=NovaPVE - mise a jour demandee depuis l'interface
 [Service]
 Type=oneshot
 ExecStartPre=/bin/rm -f $DATA_HOME/data/update.request
-ExecStart=/bin/bash -c 'set -o pipefail; curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | bash -s -- --yes >$DATA_HOME/data/update.log 2>&1; echo "__NOVA_UPDATE_EXIT=\$\$?" >>$DATA_HOME/data/update.log; chmod 644 $DATA_HOME/data/update.log'
+ExecStart=/bin/bash -c 'set -o pipefail; curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | bash -s -- --yes >$DATA_HOME/data/update.log 2>&1; echo "__NOVA_UPDATE_EXIT=\$\$?" >>$DATA_HOME/data/update.log; chown root:$SVC_USER $DATA_HOME/data/update.log; chmod 640 $DATA_HOME/data/update.log'
 EOF
-cat >/etc/systemd/system/novapanel-update.path <<EOF
+cat >/etc/systemd/system/novapve-update.path <<EOF
 [Unit]
-Description=NovaPanel - surveille les demandes de mise a jour
+Description=NovaPVE - surveille les demandes de mise a jour
 [Path]
 PathExists=$DATA_HOME/data/update.request
 [Install]
 WantedBy=multi-user.target
 EOF
 systemctl daemon-reload
-systemctl enable novapanel.service >/dev/null 2>&1
-systemctl enable --now novapanel-update.path >/dev/null 2>&1 || warn "mise à jour depuis l'interface indisponible"
-systemctl restart novapanel.service
+systemctl enable novapve.service >/dev/null 2>&1
+systemctl enable --now novapve-update.path >/dev/null 2>&1 || warn "mise à jour depuis l'interface indisponible"
+systemctl restart novapve.service
 
 step "Démarrage du service"
 for _ in $(seq 1 30); do
   curl -fsS "http://127.0.0.1:$(. "$ENV_FILE"; echo "$NOVA_BIND_PORT")/api/health" >/dev/null 2>&1 && break
   sleep 1
 done
-systemctl is-active --quiet novapanel.service || { journalctl -u novapanel -n 30 --no-pager; die "le service n'a pas démarré"; }
-ok "service novapanel actif"
+systemctl is-active --quiet novapve.service || { journalctl -u novapve -n 30 --no-pager; die "le service n'a pas démarré"; }
+ok "service novapve actif"
 
 # ── Compte administrateur ───────────────────────────────────
-if [ -z "$(novapanel list-users 2>/dev/null)" ]; then
+if [ -z "$(novapve list-users 2>/dev/null)" ]; then
   if [ -n "$ADMIN_USER" ] && [ -n "${NOVA_ADMIN_PASSWORD:-}" ]; then
-    printf '%s\n' "$NOVA_ADMIN_PASSWORD" | novapanel create-admin --username "$ADMIN_USER" --password-stdin
+    printf '%s\n' "$NOVA_ADMIN_PASSWORD" | novapve create-admin --username "$ADMIN_USER" --password-stdin
   elif [ "$ASSUME_YES" != 1 ] && [ -r /dev/tty ]; then
     step "Création du compte administrateur"
     user="${ADMIN_USER:-$(ask "Nom d'utilisateur [admin] :" admin)}"
-    novapanel create-admin --username "$user" </dev/tty
+    novapve create-admin --username "$user" </dev/tty
   else
-    warn "aucun compte : ouvrez l'interface et saisissez le jeton affiché par : journalctl -u novapanel | grep -A2 jeton"
+    warn "aucun compte : ouvrez l'interface et saisissez le jeton affiché par : journalctl -u novapve | grep -A2 jeton"
   fi
 fi
 
@@ -301,13 +312,13 @@ PORT_NOW="$(. "$ENV_FILE"; echo "$NOVA_BIND_PORT")"
 IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 cat <<EOF
 
-${c_green}NovaPanel est installé.${c_off}
+${c_green}NovaPVE est installé.${c_off}
 
   Interface      : http://${IP:-<ip>}:${PORT_NOW}
-  Configuration  : $ENV_FILE   ${c_dim}(puis : sudo systemctl restart novapanel)${c_off}
+  Configuration  : $ENV_FILE   ${c_dim}(puis : sudo systemctl restart novapve)${c_off}
   Clés SSH       : $DATA_HOME/.ssh/   ${c_dim}(config, clé privée, known_hosts)${c_off}
-  Logs           : journalctl -u novapanel -f
-  Administration : sudo novapanel reset-password <utilisateur>
+  Logs           : journalctl -u novapve -f
+  Administration : sudo novapve reset-password <utilisateur>
   Mise à jour    : relancez ce script · Désinstallation : --uninstall
 
 EOF

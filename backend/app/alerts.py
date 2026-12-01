@@ -15,11 +15,21 @@ import uuid
 from dataclasses import dataclass
 
 from app.db import Database
-from app.notify import CHANNEL_TYPES, SECRET_FIELDS, SEVERITY_RANK, NotifyError, send
+from app.notify import (
+    CHANNEL_TYPES,
+    SECRET_FIELDS,
+    SEVERITY_RANK,
+    NotifyError,
+    send,
+    validate_channel_config,
+    validate_http_url,
+)
 from app.schemas import Dashboard
 
-log = logging.getLogger("novapanel.alerts")
+log = logging.getLogger("novapve.alerts")
 SECRET_PLACEHOLDER = "__secret__"
+SUPPORTED_LANGS = ("fr", "en", "es", "de")
+RESOLVED_PREFIX = {"fr": "Résolu : ", "en": "Resolved: ", "es": "Resuelto: ", "de": "Behoben: "}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS alerts (
@@ -65,7 +75,7 @@ DEFAULT_CONFIG: dict = {
 T = {
     "fr": {
         "node_offline": ("Nœud hors ligne : {name}", "Le nœud Proxmox {name} ne répond plus."),
-        "source_error": ("Source injoignable : {name}", "NovaPanel n'arrive plus à joindre {name} : {detail}"),
+        "source_error": ("Source injoignable : {name}", "NovaPVE n'arrive plus à joindre {name} : {detail}"),
         "cpu": ("CPU élevé sur {name} ({value} %)", "Utilisation CPU au-dessus de {threshold} % depuis {minutes} min."),
         "memory": (
             "Mémoire saturée sur {name} ({value} %)",
@@ -84,7 +94,7 @@ T = {
     },
     "en": {
         "node_offline": ("Node offline: {name}", "Proxmox node {name} is not responding."),
-        "source_error": ("Source unreachable: {name}", "NovaPanel cannot reach {name}: {detail}"),
+        "source_error": ("Source unreachable: {name}", "NovaPVE cannot reach {name}: {detail}"),
         "cpu": ("High CPU on {name} ({value}%)", "CPU usage above {threshold}% for {minutes} min."),
         "memory": ("Memory pressure on {name} ({value}%)", "Memory usage above {threshold}% for {minutes} min."),
         "storage": ("Storage almost full: {name} ({value}%)", "{used} used of {total} ({host})."),
@@ -97,6 +107,50 @@ T = {
             "Old snapshots slow down disks and waste space: {names}",
         ),
         "test": ("Test notification", "If you can read this, channel “{name}” works."),
+    },
+    "es": {
+        "node_offline": ("Nodo desconectado: {name}", "El nodo Proxmox {name} no responde."),
+        "source_error": ("Fuente inaccesible: {name}", "NovaPVE no puede conectar con {name}: {detail}"),
+        "cpu": ("CPU elevada en {name} ({value}%)", "Uso de CPU por encima del {threshold}% durante {minutes} min."),
+        "memory": (
+            "Memoria saturada en {name} ({value}%)",
+            "Uso de memoria por encima del {threshold}% durante {minutes} min.",
+        ),
+        "storage": ("Almacenamiento casi lleno: {name} ({value}%)", "{used} usados de {total} ({host})."),
+        "storage_unavailable": (
+            "Almacenamiento no disponible: {name}",
+            "El almacenamiento {name} ({host}) está desconectado.",
+        ),
+        "backup_failed": ("Copia de seguridad fallida: {target}", "La tarea vzdump en {host} falló ({when})."),
+        "container_unhealthy": (
+            "Contenedor en mal estado: {name}",
+            "El healthcheck indica «unhealthy» en {host}.",
+        ),
+        "uncovered_guests": ("{count} invitado(s) sin copia programada", "{names}"),
+        "snapshot_age": (
+            "{count} instantánea(s) de más de {days} días",
+            "Las instantáneas antiguas ralentizan los discos y consumen espacio: {names}",
+        ),
+        "test": ("Notificación de prueba", "Si puedes leer esto, el canal «{name}» funciona."),
+    },
+    "de": {
+        "node_offline": ("Knoten offline: {name}", "Der Proxmox-Knoten {name} antwortet nicht."),
+        "source_error": ("Quelle nicht erreichbar: {name}", "NovaPVE kann {name} nicht erreichen: {detail}"),
+        "cpu": ("Hohe CPU-Last auf {name} ({value} %)", "CPU-Auslastung seit {minutes} Min. über {threshold} %."),
+        "memory": (
+            "Hohe Speicherauslastung auf {name} ({value} %)",
+            "RAM-Auslastung seit {minutes} Min. über {threshold} %.",
+        ),
+        "storage": ("Speicher fast voll: {name} ({value} %)", "{used} von {total} belegt ({host})."),
+        "storage_unavailable": ("Speicher nicht verfügbar: {name}", "Der Speicher {name} ({host}) ist offline."),
+        "backup_failed": ("Backup fehlgeschlagen: {target}", "Die vzdump-Aufgabe auf {host} schlug fehl ({when})."),
+        "container_unhealthy": ("Container fehlerhaft: {name}", "Healthcheck meldet „unhealthy“ auf {host}."),
+        "uncovered_guests": ("{count} Gast/Gäste ohne geplantes Backup", "{names}"),
+        "snapshot_age": (
+            "{count} Snapshot(s) älter als {days} Tage",
+            "Alte Snapshots verlangsamen Laufwerke und belegen Speicherplatz: {names}",
+        ),
+        "test": ("Testbenachrichtigung", "Wenn Sie dies lesen können, funktioniert der Kanal „{name}“."),
     },
 }
 
@@ -170,6 +224,10 @@ class AlertService:
             for f in SECRET_FIELDS.get(ch["type"], ()):
                 if ch["config"].get(f) == SECRET_PLACEHOLDER:
                     ch["config"][f] = (old.get(ch["id"], {}).get("config") or {}).get(f, "")
+            try:
+                validate_channel_config(ch["type"], ch["config"])
+            except NotifyError as exc:
+                raise ValueError(str(exc)) from exc
             channels.append(ch)
         rules = copy.deepcopy(DEFAULT_CONFIG["rules"])
         for rk, rv in (new.get("rules") or {}).items():
@@ -177,10 +235,16 @@ class AlertService:
                 for k, v in rv.items():
                     if k in rules[rk]:
                         rules[rk][k] = bool(v) if k == "enabled" else max(0, min(int(v), 100000))
+        public_url = str(new.get("public_url") or "").strip()[:300]
+        if public_url:
+            try:
+                validate_http_url(public_url, check_ssrf=False)
+            except NotifyError as exc:
+                raise ValueError("invalid_public_url") from exc
         cfg = {
-            "lang": new.get("lang") if new.get("lang") in ("fr", "en") else "fr",
+            "lang": new.get("lang") if new.get("lang") in SUPPORTED_LANGS else "fr",
             "notify_resolved": bool(new.get("notify_resolved", True)),
-            "public_url": str(new.get("public_url") or "")[:300],
+            "public_url": public_url,
             "rules": rules,
             "channels": channels,
         }
@@ -405,7 +469,7 @@ class AlertService:
         for alert, resolved in items:
             msg = {**alert, "resolved": resolved, "url": f"{url.rstrip('/')}/alerts" if url else ""}
             if resolved:
-                msg["title"] = ("Résolu : " if cfg["lang"] == "fr" else "Resolved: ") + alert["title"]
+                msg["title"] = RESOLVED_PREFIX.get(cfg["lang"], "Resolved: ") + alert["title"]
             for ch in cfg["channels"]:
                 if not ch.get("enabled") or SEVERITY_RANK[alert["severity"]] < SEVERITY_RANK[ch["min_severity"]]:
                     continue

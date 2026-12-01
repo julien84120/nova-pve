@@ -19,7 +19,7 @@ from app.services import demo
 from app.services.docker_host import DockerCollector
 from app.services.proxmox import ProxmoxCollector
 
-log = logging.getLogger("novapanel.collector")
+log = logging.getLogger("novapve.collector")
 HISTORY_SECONDS = 3600
 
 

@@ -21,7 +21,7 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 from app.config import Settings
 from app.db import Database
 
-log = logging.getLogger("novapanel.auth")
+log = logging.getLogger("novapve.auth")
 
 COOKIE_NAME = "nova_session"
 CSRF_HEADER = "x-nova-request"
@@ -72,37 +72,53 @@ def _token_hash(token: str) -> str:
 
 
 class RateLimiter:
-    """Verrouillage progressif par (IP, identifiant) et par IP, en mémoire."""
+    """Verrouillage progressif par (IP, identifiant) et par IP, en mémoire (borné contre les DoS)."""
+
+    MAX_ENTRIES = 10_000
 
     def __init__(self, max_failures: int = 5, base_lock: int = 60, max_lock: int = 3600):
         self.max_failures = max_failures
         self.base_lock = base_lock
         self.max_lock = max_lock
-        self._fails: dict[str, tuple[int, float]] = {}  # clé → (échecs, verrouillé jusqu'à)
+        self._fails: dict[str, tuple[int, float, float]] = {}  # clé → (échecs, verrouillé jusqu'à, vu à)
         self._lock = threading.Lock()
 
     def _keys(self, ip: str, username: str) -> list[str]:
         return [f"ip:{ip}", f"user:{ip}:{username.lower()}"]
 
+    def _prune(self, now: float) -> None:
+        if len(self._fails) < self.MAX_ENTRIES:
+            return
+        cutoff = now - self.max_lock
+        stale = [k for k, (_, until, seen) in self._fails.items() if until <= now and seen < cutoff]
+        for k in stale:
+            self._fails.pop(k, None)
+        if len(self._fails) >= self.MAX_ENTRIES:
+            # Éviction des entrées les plus anciennes si encore plein
+            oldest = sorted(self._fails.items(), key=lambda item: item[1][2])[: len(self._fails) // 4]
+            for k, _ in oldest:
+                self._fails.pop(k, None)
+
     def check(self, ip: str, username: str) -> None:
         now = time.time()
         with self._lock:
             for key in self._keys(ip, username):
-                _, until = self._fails.get(key, (0, 0))
+                _, until, _ = self._fails.get(key, (0, 0.0, 0.0))
                 if until > now:
                     raise AuthError("too_many_attempts", 429, retry_after=int(until - now) + 1)
 
     def failure(self, ip: str, username: str) -> None:
         now = time.time()
         with self._lock:
+            self._prune(now)
             for i, key in enumerate(self._keys(ip, username)):
-                count, _ = self._fails.get(key, (0, 0))
+                count, _, _ = self._fails.get(key, (0, 0.0, 0.0))
                 count += 1
                 limit = self.max_failures * (4 if i == 0 else 1)  # l'IP seule tolère plus d'erreurs
                 until = 0.0
                 if count >= limit:
                     until = now + min(self.base_lock * 2 ** (count - limit), self.max_lock)
-                self._fails[key] = (count, until)
+                self._fails[key] = (count, until, now)
 
     def success(self, ip: str, username: str) -> None:
         with self._lock:
@@ -252,6 +268,9 @@ class AuthService:
     # ── connexion / sessions ─────────────────────────────────
     def authenticate(self, username: str, password: str, ip: str) -> User:
         self.limiter.check(ip, username)
+        if len(password) > 256 or len(username) > 64:
+            self.limiter.failure(ip, username[:64])
+            raise AuthError("invalid_credentials", 401)
         with self.db.connect() as c:
             row = c.execute(
                 "SELECT id, username, password_hash, role, disabled FROM users WHERE username = ?", (username,)

@@ -24,7 +24,7 @@ import { useTheme } from "@/hooks/useTheme"
 import { useI18n } from "@/i18n/I18nProvider"
 import { cn } from "@/lib/utils"
 import { usePermissions } from "@/hooks/usePermissions"
-import type { TranslationKey } from "@/i18n/translations"
+import { LANG_META, LANGS, type TranslationKey } from "@/i18n/translations"
 
 export function Header({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const { t, lang, setLang } = useI18n()
@@ -108,16 +108,13 @@ export function Header({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>{t("header.language")}</DropdownMenuLabel>
-            <DropdownMenuItem onSelect={() => setLang("fr")}>
-              <span className="w-5 text-center">🇫🇷</span>
-              <span className="flex-1">Français</span>
-              {lang === "fr" && <Check className="text-primary!" />}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setLang("en")}>
-              <span className="w-5 text-center">🇬🇧</span>
-              <span className="flex-1">English</span>
-              {lang === "en" && <Check className="text-primary!" />}
-            </DropdownMenuItem>
+            {LANGS.map((code) => (
+              <DropdownMenuItem key={code} onSelect={() => setLang(code)}>
+                <span className="w-5 text-center">{LANG_META[code].flag}</span>
+                <span className="flex-1">{LANG_META[code].label}</span>
+                {lang === code && <Check className="text-primary!" />}
+              </DropdownMenuItem>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
 

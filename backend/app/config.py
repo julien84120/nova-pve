@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     # Sessions
     nova_session_days: int = 7
     nova_session_idle_hours: int = 24
-    # Cookie "Secure" : à activer quand NovaPanel est servi en HTTPS (reverse proxy)
+    # Cookie "Secure" : à activer quand NovaPVE est servi en HTTPS (reverse proxy)
     nova_cookie_secure: bool = False
     # Adresses des reverse proxies de confiance (X-Forwarded-For), ex. "127.0.0.1,172.16.0.0/12"
     nova_trusted_proxies: str = "127.0.0.1"

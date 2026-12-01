@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 
 import { NovaMark } from "@/components/brand/NovaLogo"
 import { useI18n } from "@/i18n/I18nProvider"
+import { LANGS } from "@/i18n/translations"
 import { cn } from "@/lib/utils"
 
 export function AuthLayout({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
@@ -9,7 +10,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
   return (
     <div className="nova-glow relative flex min-h-full flex-col items-center justify-center px-4 py-12">
       <div className="absolute top-4 right-4 flex rounded-lg border bg-card/60 p-0.5 text-xs font-semibold">
-        {(["fr", "en"] as const).map((l) => (
+        {LANGS.map((l) => (
           <button
             key={l}
             onClick={() => setLang(l)}
@@ -27,7 +28,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
         <div className="mb-8 flex flex-col items-center text-center">
           <NovaMark className="size-12" />
           <div className="mt-4 text-xl font-semibold tracking-tight">
-            Nova<span className="text-primary">Panel</span>
+            Nova<span className="text-primary">PVE</span>
           </div>
         </div>
         <div className="rounded-xl border bg-card p-6 shadow-lg shadow-black/10">

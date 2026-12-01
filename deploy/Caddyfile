@@ -4,5 +4,5 @@
 {$NOVA_DOMAIN} {
 	tls internal
 	encode zstd gzip
-	reverse_proxy novapanel:8000
+	reverse_proxy novapve:8000
 }

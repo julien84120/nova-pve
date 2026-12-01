@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useAlerts } from "@/hooks/AlertsProvider"
 import { useI18n } from "@/i18n/I18nProvider"
-import type { TranslationKey } from "@/i18n/translations"
+import { LANGS, type TranslationKey } from "@/i18n/translations"
 import { api, ApiError, SECRET_PLACEHOLDER, type AlertConfig, type AlertRules, type Channel, type ChannelType, type Severity } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
@@ -33,8 +33,8 @@ const CHANNELS: Record<ChannelType, { icon: ComponentType<{ className?: string }
       { key: "security", label: "ch.security", options: ["starttls", "ssl", "none"] },
       { key: "username", label: "ch.username" },
       { key: "password", label: "ch.password", secret: true },
-      { key: "sender", label: "ch.sender", placeholder: "novapanel@example.com" },
-      { key: "to", label: "ch.to", placeholder: "moi@example.com", required: true },
+      { key: "sender", label: "ch.sender", placeholder: "novapve@example.com" },
+      { key: "to", label: "ch.to", placeholder: "admin@example.com", required: true },
     ],
   },
   discord: {
@@ -55,7 +55,7 @@ const CHANNELS: Record<ChannelType, { icon: ComponentType<{ className?: string }
     label: "ntfy",
     fields: [
       { key: "server", label: "ch.server", placeholder: "https://ntfy.sh" },
-      { key: "topic", label: "ch.topic", placeholder: "novapanel-xxxx", required: true },
+      { key: "topic", label: "ch.topic", placeholder: "novapve-xxxx", required: true },
       { key: "token", label: "ch.token", secret: true },
     ],
   },
@@ -70,7 +70,7 @@ const CHANNELS: Record<ChannelType, { icon: ComponentType<{ className?: string }
 }
 
 type RuleKey = keyof AlertRules
-const RULES: { key: RuleKey; fields: { k: string; label: TranslationKey; unit: string }[] }[] = [
+const RULES: { key: RuleKey; fields: { k: string; label: TranslationKey; unit?: string; unitKey?: TranslationKey }[] }[] = [
   { key: "node_offline", fields: [] },
   { key: "source_error", fields: [{ k: "minutes", label: "rule.after", unit: "min" }] },
   { key: "cpu", fields: [{ k: "threshold", label: "rule.threshold", unit: "%" }, { k: "minutes", label: "rule.during", unit: "min" }] },
@@ -80,7 +80,7 @@ const RULES: { key: RuleKey; fields: { k: string; label: TranslationKey; unit: s
   { key: "backup_failed", fields: [] },
   { key: "container_unhealthy", fields: [{ k: "minutes", label: "rule.after", unit: "min" }] },
   { key: "uncovered_guests", fields: [] },
-  { key: "snapshot_age", fields: [{ k: "days", label: "rule.olderThan", unit: "j" }] },
+  { key: "snapshot_age", fields: [{ k: "days", label: "rule.olderThan", unitKey: "unit.days" }] },
 ]
 
 export function NotificationSettings() {
@@ -222,7 +222,7 @@ export function NotificationSettings() {
                   <Label htmlFor="puburl">{t("notif.publicUrl")}</Label>
                   <Input
                     id="puburl"
-                    placeholder="http://192.168.0.249:8080"
+                    placeholder="https://novapve.lan"
                     value={cfg.public_url}
                     onChange={(e) => update((c) => ({ ...c, public_url: e.target.value }))}
                   />
@@ -230,7 +230,7 @@ export function NotificationSettings() {
                 <div className="space-y-1.5">
                   <Label>{t("notif.lang")}</Label>
                   <div className="flex rounded-lg border p-0.5 text-xs">
-                    {(["fr", "en"] as const).map((l) => (
+                    {LANGS.map((l) => (
                       <button
                         key={l}
                         onClick={() => update((c) => ({ ...c, lang: l }))}
@@ -290,7 +290,7 @@ export function NotificationSettings() {
                         }
                         className="h-8 w-16 rounded-md border border-input bg-background/40 px-2 text-right text-sm text-foreground tabular-nums outline-none focus-visible:border-ring"
                       />
-                      {f.unit}
+                      {f.unitKey ? t(f.unitKey) : f.unit}
                     </label>
                   ))}
                 </div>

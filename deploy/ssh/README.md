@@ -9,7 +9,7 @@ Placez-y :
 | Fichier | Rôle |
 | --- | --- |
 | `config` | alias SSH (copiez `config.example`) |
-| `novapanel_ed25519` | clé privée dédiée à NovaPanel |
+| `novapve_ed25519` | clé privée dédiée à NovaPVE |
 | `known_hosts` | empreinte du serveur Docker (`ssh-keyscan -H <ip> > known_hosts`, puis vérifiez-la) |
 
 Dans `config`, utilisez des chemins `~/.ssh/...` (et non `/Users/...` ou `/root/...`).

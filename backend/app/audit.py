@@ -1,4 +1,4 @@
-"""Journal des actions effectuées depuis NovaPanel (qui, quoi, quand, résultat)."""
+"""Journal des actions effectuées depuis NovaPVE (qui, quoi, quand, résultat)."""
 
 from __future__ import annotations
 

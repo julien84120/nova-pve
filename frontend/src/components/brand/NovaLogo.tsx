@@ -22,9 +22,9 @@ export function NovaLogo({ collapsed = false }: { collapsed?: boolean }) {
       {!collapsed && (
         <div className="leading-tight">
           <div className="text-[15px] font-semibold tracking-tight text-foreground">
-            Nova<span className="text-primary">Panel</span>
+            Nova<span className="text-primary">PVE</span>
           </div>
-          <div className="text-[11px] text-muted-foreground">v0.8.0 · open-source</div>
+          <div className="text-[11px] text-muted-foreground">v1.0.0 · open-source</div>
         </div>
       )}
     </div>

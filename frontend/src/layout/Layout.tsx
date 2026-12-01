@@ -6,10 +6,13 @@ import { cn } from "@/lib/utils"
 import { Header } from "./Header"
 import { Sidebar } from "./Sidebar"
 
-const COLLAPSE_KEY = "novapanel.sidebar.collapsed"
+const COLLAPSE_KEY = "novapve.sidebar.collapsed"
+const LEGACY_COLLAPSE_KEY = "novapanel.sidebar.collapsed"
 
 export function Layout() {
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === "1")
+  const [collapsed, setCollapsed] = useState(
+    () => (localStorage.getItem(COLLAPSE_KEY) ?? localStorage.getItem(LEGACY_COLLAPSE_KEY)) === "1"
+  )
   const [mobileOpen, setMobileOpen] = useState(false)
 
   useEffect(() => {

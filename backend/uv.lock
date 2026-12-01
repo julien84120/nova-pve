@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -646,8 +646,8 @@ wheels = [
 ]
 
 [[package]]
-name = "novapanel-backend"
-version = "0.8.0"
+name = "novapve-backend"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "argon2-cffi" },

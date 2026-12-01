@@ -1,16 +1,16 @@
 [Unit]
-Description=NovaPanel — Proxmox & Docker dashboard
-Documentation=https://github.com/julien84120/nova-panel
+Description=NovaPVE — Proxmox VE & Linux/Docker dashboard
+Documentation=https://github.com/julien84120/nova-pve
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=novapanel
-Group=novapanel
-EnvironmentFile=/etc/novapanel/novapanel.env
-WorkingDirectory=/var/lib/novapanel
-ExecStart=/opt/novapanel/current/backend/.venv/bin/novapanel serve
+User=novapve
+Group=novapve
+EnvironmentFile=/etc/novapve/novapve.env
+WorkingDirectory=/var/lib/novapve
+ExecStart=/opt/novapve/current/backend/.venv/bin/novapve serve
 Restart=on-failure
 RestartSec=5
 
@@ -20,7 +20,7 @@ PrivateTmp=true
 PrivateDevices=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/novapanel
+ReadWritePaths=/var/lib/novapve
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectKernelLogs=true

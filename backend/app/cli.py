@@ -1,4 +1,4 @@
-"""Interface en ligne de commande : `novapanel <commande>` (ou `python -m app <commande>`)."""
+"""Interface en ligne de commande : `novapve <commande>` (ou `python -m app <commande>`)."""
 
 from __future__ import annotations
 
@@ -10,12 +10,12 @@ import sys
 from app import __version__
 from app.auth import AuthError, AuthService
 from app.config import get_settings
-from app.db import Database
+from app.db import Database, resolve_db_path
 
 
 def _auth() -> AuthService:
     s = get_settings()
-    return AuthService(Database(s.nova_data_dir / "novapanel.db"), s)
+    return AuthService(Database(resolve_db_path(s.nova_data_dir)), s)
 
 
 def _read_password(args) -> str:
@@ -89,8 +89,8 @@ def _drop_privileges() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     _drop_privileges()
-    parser = argparse.ArgumentParser(prog="novapanel", description="NovaPanel — Proxmox & Docker dashboard")
-    parser.add_argument("--version", action="version", version=f"NovaPanel {__version__}")
+    parser = argparse.ArgumentParser(prog="novapve", description="NovaPVE — Proxmox VE & Linux/Docker dashboard")
+    parser.add_argument("--version", action="version", version=f"NovaPVE {__version__}")
     sub = parser.add_subparsers(dest="command")
 
     sub.add_parser("serve", help="démarrer le serveur (par défaut)").set_defaults(func=cmd_serve)

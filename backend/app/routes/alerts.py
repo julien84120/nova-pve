@@ -38,7 +38,7 @@ async def put_config(request: Request):
         cfg = _svc(request).save_config(body)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
-    request.app.state.audit.add(request.state.user.username, "novapanel", "alerts_config", "notifications", "ok")
+    request.app.state.audit.add(request.state.user.username, "novapve", "alerts_config", "notifications", "ok")
     return cfg
 
 

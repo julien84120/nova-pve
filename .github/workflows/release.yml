@@ -26,7 +26,7 @@ jobs:
         run: |
           set -eux
           V="${GITHUB_REF_NAME}"
-          D="novapanel-$V"
+          D="novapve-$V"
           mkdir -p "$D/frontend"
           cp -a backend deploy install.sh docker-compose.yml Dockerfile LICENSE README.md "$D/"
           cp -a frontend/dist "$D/frontend/dist"
@@ -37,8 +37,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" novapanel-*.tar.gz novapanel-*.tar.gz.sha256 \
-            --title "NovaPanel $GITHUB_REF_NAME" --generate-notes
+          gh release create "$GITHUB_REF_NAME" novapve-*.tar.gz novapve-*.tar.gz.sha256 \
+            --title "NovaPVE $GITHUB_REF_NAME" --generate-notes
 
   image:
     name: Container image (amd64 + arm64)

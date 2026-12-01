@@ -1,4 +1,6 @@
-/* Client de l'API NovaPanel (FastAPI). Types alignés sur backend/app/schemas.py. */
+/* Client de l'API NovaPVE (FastAPI). Types alignés sur backend/app/schemas.py. */
+
+import type { Lang } from "@/i18n/translations"
 
 export type HostKind = "proxmox" | "docker"
 export type HostStatus = "online" | "warning" | "offline"
@@ -60,7 +62,7 @@ export interface AuditEntry {
   id: number
   ts: number
   username: string
-  source: HostKind
+  source: HostKind | "novapve" | "novapanel"
   action: string
   target: string
   status: TaskStatus
@@ -276,7 +278,7 @@ export interface AlertRules {
 }
 
 export interface AlertConfig {
-  lang: "fr" | "en"
+  lang: Lang
   notify_resolved: boolean
   public_url: string
   rules: AlertRules

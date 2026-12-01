@@ -42,9 +42,9 @@ ENV NOVA_BIND_HOST=0.0.0.0 \
     NOVA_RUN_AS=nova
 
 ARG VERSION=dev
-LABEL org.opencontainers.image.title="NovaPanel" \
-      org.opencontainers.image.description="Open-source dashboard for Proxmox VE and Docker hosts" \
-      org.opencontainers.image.source="https://github.com/julien84120/nova-panel" \
+LABEL org.opencontainers.image.title="NovaPVE" \
+      org.opencontainers.image.description="Open-source dashboard for Proxmox VE and Linux / Docker hosts" \
+      org.opencontainers.image.source="https://github.com/julien84120/nova-pve" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${VERSION}"
 
@@ -54,4 +54,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD python -c "import urllib.request,sys; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)" || exit 1
 
 ENTRYPOINT ["docker-entrypoint.sh"]
-CMD ["novapanel", "serve"]
+CMD ["novapve", "serve"]

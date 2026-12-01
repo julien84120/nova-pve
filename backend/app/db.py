@@ -40,6 +40,15 @@ CREATE INDEX IF NOT EXISTS audit_ts ON audit_log(ts);
 """
 
 
+def resolve_db_path(data_dir: Path) -> Path:
+    """Retourne le chemin SQLite (novapve.db) en migrant automatiquement novapanel.db si présent."""
+    new_path = data_dir / "novapve.db"
+    old_path = data_dir / "novapanel.db"
+    if not new_path.exists() and old_path.exists():
+        return old_path
+    return new_path
+
+
 class Database:
     def __init__(self, path: Path):
         self.path = path

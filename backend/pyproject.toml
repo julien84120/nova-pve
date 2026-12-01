@@ -1,7 +1,7 @@
 [project]
-name = "novapanel-backend"
-version = "0.8.0"
-description = "NovaPanel API — Proxmox VE + Docker (SSH) dashboard backend"
+name = "novapve-backend"
+version = "1.0.0"
+description = "NovaPVE API — Proxmox VE + Linux / Docker dashboard backend"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
@@ -17,6 +17,7 @@ dependencies = [
 ]
 
 [project.scripts]
+novapve = "app.cli:main"
 novapanel = "app.cli:main"
 
 [build-system]

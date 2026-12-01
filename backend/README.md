@@ -1,4 +1,4 @@
-# NovaPanel — backend
+# NovaPVE — backend
 
 API FastAPI qui collecte les métriques de **Proxmox VE** (`proxmoxer`, jeton API) et d'un **hôte Docker distant via SSH** (`docker` + `paramiko`).
 

@@ -17,7 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useI18n } from "@/i18n/I18nProvider"
 import { api, ApiError, type UpdateStatus } from "@/lib/api"
 
-/** Mise à jour de NovaPanel : déclenche install.sh en arrière-plan (unité systemd) et suit le journal. */
+/** Mise à jour de NovaPVE : déclenche install.sh en arrière-plan (unité systemd) et suit le journal. */
 export function UpdateCard() {
   const { t } = useI18n()
   const [st, setSt] = useState<UpdateStatus | null>(null)

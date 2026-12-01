@@ -24,27 +24,27 @@ jobs:
           set -eux
           curl -fsS http://127.0.0.1:8080/api/health
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/dashboard)" = 401
-          curl -fsS http://127.0.0.1:8080/ | grep -q '<title>NovaPanel</title>'
+          curl -fsS http://127.0.0.1:8080/ | grep -q '<title>NovaPVE</title>'
           curl -fsS -c jar -H 'X-Nova-Request: 1' -H 'Content-Type: application/json' \
             -d '{"username":"ciadmin","password":"ci-password-1234"}' http://127.0.0.1:8080/api/auth/login
           curl -fsS -b jar http://127.0.0.1:8080/api/dashboard | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["hosts"], d'
-          sudo novapanel list-users | grep -qx ciadmin
-          systemctl show novapanel -p User | grep -q novapanel
+          sudo novapve list-users | grep -qx ciadmin
+          systemctl show novapve -p User | grep -q novapve
 
       - name: Re-run (upgrade path is idempotent)
         run: |
           sudo ./install.sh --yes
           curl -fsS http://127.0.0.1:8080/api/health
-          sudo novapanel list-users | grep -qx ciadmin
+          sudo novapve list-users | grep -qx ciadmin
 
       - name: Logs on failure
         if: failure()
-        run: sudo journalctl -u novapanel -n 100 --no-pager
+        run: sudo journalctl -u novapve -n 100 --no-pager
 
       - name: Uninstall
         run: |
           sudo ./install.sh --uninstall --purge
-          ! systemctl is-active --quiet novapanel
+          ! systemctl is-active --quiet novapve
 
   docker:
     name: Docker image + Compose
@@ -54,16 +54,16 @@ jobs:
       - name: Compose file is valid
         run: touch .env && docker compose config --quiet && docker compose --profile https config --quiet
       - name: Build
-        run: docker build -t novapanel:ci .
+        run: docker build -t novapve:ci .
       - name: Run and smoke test
         run: |
           set -eux
-          docker run -d --name nova -p 8080:8000 -e NOVA_DEMO=true novapanel:ci
+          docker run -d --name nova -p 8080:8000 -e NOVA_DEMO=true novapve:ci
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/api/health && break; sleep 1; done
           docker logs nova 2>&1 | grep -q "jeton d'installation"
           # le processus principal ne tourne pas en root
           test "$(docker exec nova awk '/^Uid:/{print $2}' /proc/1/status)" = 1000
-          echo 'ci-password-1234' | docker exec -i nova novapanel create-admin --username ciadmin --password-stdin
+          echo 'ci-password-1234' | docker exec -i nova novapve create-admin --username ciadmin --password-stdin
           curl -fsS -c jar -H 'X-Nova-Request: 1' -H 'Content-Type: application/json' \
             -d '{"username":"ciadmin","password":"ci-password-1234"}' http://127.0.0.1:8080/api/auth/login
           curl -fsS -b jar http://127.0.0.1:8080/api/dashboard > /dev/null

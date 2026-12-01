@@ -7,11 +7,11 @@ import { Card } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useDashboard } from "@/hooks/DashboardProvider"
 import { useI18n } from "@/i18n/I18nProvider"
-import { STORAGE_TYPES } from "@/lib/labels"
+import { storageTypeLabel } from "@/lib/labels"
 import { formatBytes, pct, splitBytes } from "@/lib/utils"
 
 export function StoragePage() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { view } = useDashboard()
   const storages = [...(view?.storages ?? [])].sort((a, b) => a.kind.localeCompare(b.kind) || a.host.localeCompare(b.host) || a.name.localeCompare(b.name))
   const avail = storages.filter((s) => s.status === "available" && s.total > 0)
@@ -56,7 +56,7 @@ export function StoragePage() {
                   {s.shared ? <Badge variant="outline">{t("storage.shared")}</Badge> : s.host}
                 </TableCell>
                 <TableCell>
-                  <Badge variant="secondary">{STORAGE_TYPES[s.type] ?? s.type}</Badge>
+                  <Badge variant="secondary">{storageTypeLabel(s.type, lang)}</Badge>
                 </TableCell>
                 <TableCell className="hidden md:table-cell">
                   <div className="flex flex-wrap gap-1">

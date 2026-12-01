@@ -1,7 +1,8 @@
-"""Mise à jour de NovaPanel depuis l'interface (installation native systemd)."""
+"""Mise à jour de NovaPVE depuis l'interface (installation native systemd)."""
 
 from __future__ import annotations
 
+import os
 import time
 from pathlib import Path
 
@@ -11,14 +12,19 @@ from fastapi import APIRouter, HTTPException, Request
 from app import __version__
 
 router = APIRouter(prefix="/api/system")
-UPDATE_UNIT = Path("/etc/systemd/system/novapanel-update.path")
+UPDATE_UNIT = Path("/etc/systemd/system/novapve-update.path")
+LEGACY_UPDATE_UNIT = Path("/etc/systemd/system/novapanel-update.path")
 _latest: dict = {"at": 0.0, "tag": None}
+
+
+def _update_supported() -> bool:
+    return UPDATE_UNIT.exists() or LEGACY_UPDATE_UNIT.exists()
 
 
 def _latest_version() -> str | None:
     if time.time() - _latest["at"] > 3600:
         try:
-            r = requests.get("https://api.github.com/repos/julien84120/nova-panel/releases/latest", timeout=5)
+            r = requests.get("https://api.github.com/repos/julien84120/nova-pve/releases/latest", timeout=5)
             r.raise_for_status()
             _latest["tag"] = r.json().get("tag_name")
         except Exception:  # noqa: BLE001 — pas d'Internet : on n'affiche simplement pas de nouvelle version
@@ -51,7 +57,7 @@ def update_status(request: Request):
         "current": __version__,
         "latest": latest.lstrip("v") if latest else None,
         "available": bool(latest) and _ver(latest) > _ver(__version__),
-        "supported": UPDATE_UNIT.exists(),
+        "supported": _update_supported(),
         "running": running,
         "last_exit": exit_code,
         "last_run": int(log.stat().st_mtime) if log.exists() else None,
@@ -61,11 +67,15 @@ def update_status(request: Request):
 
 @router.post("/update")
 def update_start(request: Request):
-    if not UPDATE_UNIT.exists():
+    if not _update_supported():
         raise HTTPException(400, "update_unsupported")
     req, _ = _files(request)
-    if req.exists():
-        raise HTTPException(409, "update_running")
-    req.write_text(f"{request.state.user.username} {int(time.time())}\n")
-    request.app.state.audit.add(request.state.user.username, "novapanel", "system_update", f"v{__version__}", "running")
+    try:
+        # Création atomique (O_EXCL) pour éviter les déclenchements concurrents
+        fd = os.open(req, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(f"{request.state.user.username} {int(time.time())}\n")
+    except FileExistsError as exc:
+        raise HTTPException(409, "update_running") from exc
+    request.app.state.audit.add(request.state.user.username, "novapve", "system_update", f"v{__version__}", "running")
     return {"ok": True}

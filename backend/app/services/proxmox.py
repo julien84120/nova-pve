@@ -12,7 +12,7 @@ from proxmoxer import ProxmoxAPI
 from app.config import Settings
 from app.schemas import Guest, Host, Storage, Task, UsagePoint
 
-log = logging.getLogger("novapanel.proxmox")
+log = logging.getLogger("novapve.proxmox")
 
 GUEST_ACTIONS = {
     "qemu": {"start", "shutdown", "stop", "reboot", "suspend", "resume"},
@@ -170,7 +170,7 @@ class ProxmoxCollector:
     def guest_backup(self, node: str, vmid: int, storage: str, mode: str) -> str:
         """Sauvegarde immédiate (vzdump) d'un invité → UPID."""
         return self.api.nodes(node).vzdump.post(
-            vmid=vmid, storage=storage, mode=mode, compress="zstd", **{"notes-template": "NovaPanel: {{guestname}}"}
+            vmid=vmid, storage=storage, mode=mode, compress="zstd", **{"notes-template": "NovaPVE: {{guestname}}"}
         )
 
     # ── snapshots ────────────────────────────────────────────

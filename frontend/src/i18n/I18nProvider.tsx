@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 
-import { translations, type Lang, type TranslationKey } from "./translations"
+import { LANGS, translations, type Lang, type TranslationKey } from "./translations"
 
 type I18nContextValue = {
   lang: Lang
@@ -9,12 +9,18 @@ type I18nContextValue = {
 }
 
 const I18nContext = createContext<I18nContextValue | null>(null)
-const STORAGE_KEY = "novapanel.lang"
+const STORAGE_KEY = "novapve.lang"
+const LEGACY_STORAGE_KEY = "novapanel.lang"
+
+function isLang(v: string | null): v is Lang {
+  return !!v && (LANGS as readonly string[]).includes(v)
+}
 
 function detectLang(): Lang {
-  const saved = localStorage.getItem(STORAGE_KEY)
-  if (saved === "fr" || saved === "en") return saved
-  return navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en"
+  const saved = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY)
+  if (isLang(saved)) return saved
+  const nav = navigator.language.toLowerCase().slice(0, 2)
+  return isLang(nav) ? nav : "en"
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {

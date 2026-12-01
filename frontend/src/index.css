@@ -3,7 +3,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* ───────────── NovaPanel design tokens ─────────────
+/* ───────────── NovaPVE design tokens ─────────────
    Palette : bleu nuit + accent bleu "nova". Variables au format
    shadcn/ui pour que `npx shadcn add <composant>` fonctionne. */
 :root {
