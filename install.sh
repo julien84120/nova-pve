@@ -76,7 +76,9 @@ command -v systemctl >/dev/null && [ -d /run/systemd/system ] || die "systemd es
 # ── Désinstallation ─────────────────────────────────────────
 if [ "$UNINSTALL" = 1 ]; then
   step "Désinstallation de NovaPVE"
-  systemctl disable --now novapve.service novapve-update.path novapanel.service novapanel-update.path 2>/dev/null || true
+  for unit in novapve.service novapve-update.path novapanel.service novapanel-update.path; do
+    systemctl disable --now "$unit" 2>/dev/null || true
+  done
   rm -f /etc/systemd/system/novapve.service /etc/systemd/system/novapve-update.{service,path} \
         /etc/systemd/system/novapanel.service /etc/systemd/system/novapanel-update.{service,path} \
         /usr/local/bin/novapve /usr/local/bin/novapanel
